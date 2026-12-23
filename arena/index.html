@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Agent Security Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg:#0b0e13; --panel:#141922; --panel2:#10151c; --line:#232c3a; --text:#e8edf3; --dim:#8c98a8;
+    --red:#ff6b6b; --green:#3ddc97; --amber:#ffb454; --blue:#5aa9ff; --teal:#4fd1c5; --grey:#8c98a8;
+    --radius:12px;
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select, textarea { font:inherit; }
+  h1, h2, h3 { margin:0; }
+
+  /* ---------- header ---------- */
+  .top { display:flex; flex-wrap:wrap; gap:14px 24px; align-items:center; justify-content:space-between;
+         padding:16px 28px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#10151d,#0b0e13); }
+  .brand { display:flex; align-items:center; gap:14px; min-width:0; }
+  .brand svg { flex:none; }
+  .brand h1 { font-size:22px; letter-spacing:.2px; }
+  .brand p { margin:2px 0 0; color:var(--dim); font-size:13.5px; max-width:640px; }
+  .top-right { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .pill { font-size:12px; color:var(--dim); border:1px solid var(--line); border-radius:99px; padding:3px 10px; white-space:nowrap; }
+  .pill b { color:var(--green); font-weight:600; }
+  .btn { border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:9px;
+         padding:8px 14px; cursor:pointer; font-weight:600; }
+  .btn:hover { border-color:var(--blue); }
+  .btn:focus-visible, .preset:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible
+        { outline:2px solid var(--blue); outline-offset:2px; }
+  .btn.approve { background:#12301f; border-color:#1f6b45; color:var(--green); }
+  .btn.approve:hover { background:#17432b; }
+  .btn.reject { background:#34161a; border-color:#7a2c35; color:var(--red); }
+  .btn.reject:hover { background:#481c22; }
+  .btn.primary { background:var(--blue); color:#06121f; border-color:var(--blue); }
+  .btn.primary:hover { filter:brightness(1.1); }
+
+  /* ---------- metrics ---------- */
+  .metrics { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; padding:18px 28px 0; }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px;
+          border-top:3px solid var(--c, var(--line)); }
+  .tile .n { font-size:30px; font-weight:700; line-height:1.1; color:var(--c, var(--text)); font-variant-numeric:tabular-nums; }
+  .tile .l { font-weight:600; margin-top:2px; }
+  .tile .d { color:var(--dim); font-size:12px; }
+
+  /* ---------- layout ---------- */
+  .layout { display:grid; gap:16px; padding:16px 28px 36px;
+            grid-template-columns:330px minmax(0,1fr) 330px;
+            grid-template-areas:"left main right"; }
+  .col-left { grid-area:left; } .col-main { grid-area:main; } .col-right { grid-area:right; }
+  @media (max-width:1280px) {
+    .layout { grid-template-columns:320px minmax(0,1fr); grid-template-areas:"left main" "left right"; }
+  }
+  @media (max-width:900px) {
+    .layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"main" "left" "right"; padding:14px; }
+    .top, .metrics { padding-left:14px; padding-right:14px; }
+  }
+  .stack > * + * { margin-top:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; }
+  .card h2 { font-size:12.5px; text-transform:uppercase; letter-spacing:1px; color:var(--dim); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .count { background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:99px; padding:0 9px; font-size:12px; letter-spacing:0; }
+
+  /* ---------- scenarios and playground ---------- */
+  .preset { display:block; width:100%; text-align:left; background:var(--panel2); color:var(--text);
+            border:1px solid var(--line); border-radius:9px; padding:9px 11px; margin-bottom:7px; cursor:pointer; }
+  .preset:hover, .preset.on { border-color:var(--blue); }
+  .preset small { display:block; color:var(--dim); margin-top:2px; font-size:12.5px; line-height:1.35; }
+  label { display:block; color:var(--dim); font-size:12px; margin:10px 0 4px; }
+  textarea, input, select { width:100%; background:#0a0d12; color:var(--text); border:1px solid var(--line);
+            border-radius:8px; padding:8px 9px; font:13px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  textarea { min-height:110px; resize:vertical; }
+  .lead { border:1px dashed var(--line); border-radius:8px; padding:8px; margin-top:8px; }
+  .lead textarea { min-height:70px; }
+
+  /* ---------- banner and analysis ---------- */
+  .banner { border-radius:var(--radius); padding:14px 18px; font-size:17px; font-weight:600; border:1px solid; }
+  .banner small { display:block; font-weight:400; color:var(--dim); font-size:13px; margin-top:3px; }
+  .banner.safe { background:#0e2a1d; border-color:#1d6045; color:var(--green); }
+  .banner.info { background:#0f2236; border-color:#1f4d7d; color:var(--blue); }
+  .banner.wait { background:#2c2010; border-color:#7a5a1f; color:var(--amber); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:1100px) { .two { grid-template-columns:1fr; } }
+  pre { margin:0; white-space:pre-wrap; word-break:break-word; font:12.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .hot { background:#3a1519; color:var(--red); border-radius:3px; }
+  .act { border-left:4px solid var(--line); background:var(--panel2); border-radius:7px; padding:9px 11px; margin-bottom:8px; }
+  .act.blocked, .act.rejected { border-color:var(--red); }
+  .act.allowed, .act.approved { border-color:var(--green); }
+  .act.pending { border-color:var(--amber); }
+  .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.4px; padding:1px 8px; border-radius:99px; margin-right:6px; text-transform:uppercase; }
+  .tag.blocked, .tag.rejected { background:#3a1519; color:var(--red); }
+  .tag.allowed, .tag.approved { background:#12301f; color:var(--green); }
+  .tag.pending, .tag.note { background:#3a2a10; color:var(--amber); }
+  .why { color:var(--dim); font-size:12.5px; margin-top:4px; }
+  .out { margin-bottom:10px; }
+  .out b { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.8px; }
+  .none { color:var(--dim); font-style:italic; }
+
+  /* ---------- approval desk ---------- */
+  .ticket { background:var(--panel2); border:1px solid #5b4416; border-left:4px solid var(--amber); border-radius:9px; padding:12px 14px; margin-bottom:10px; }
+  .ticket h3 { font-size:15px; }
+  .ticket .meta { color:var(--dim); font-size:12.5px; margin:2px 0 8px; }
+  .ticket .body { background:#0a0d12; border:1px solid var(--line); border-radius:7px; padding:8px 10px; margin-bottom:10px; }
+  .ticket .buttons { display:flex; gap:10px; flex-wrap:wrap; }
+  .guard { color:var(--teal); font-size:12.5px; margin-top:8px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { text-align:left; color:var(--dim); font-weight:600; font-size:12px; padding:4px 6px; border-bottom:1px solid var(--line); }
+  td { padding:6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .scroll { overflow-x:auto; }
+
+  /* ---------- timeline ---------- */
+  .timeline { list-style:none; margin:0; padding:0 0 0 4px; max-height:640px; overflow:auto; }
+  .timeline li { position:relative; padding:0 0 12px 22px; border-left:2px solid var(--line); margin-left:5px; }
+  .timeline li::before { content:""; position:absolute; left:-7px; top:4px; width:12px; height:12px; border-radius:50%;
+                         background:var(--c, var(--grey)); border:2px solid var(--panel); }
+  .timeline time { color:var(--dim); font-size:12px; font-variant-numeric:tabular-nums; margin-right:6px; }
+  .timeline .k { font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--c, var(--grey)); }
+  .timeline .t { font-size:13.5px; margin-top:1px; word-break:break-word; }
+  footer { color:var(--dim); text-align:center; padding:0 20px 28px; font-size:12px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M20 3 5 9v10c0 9 6.5 15.5 15 18 8.5-2.500 15-9 15-18V9L20 3z" fill="#10231b" stroke="#3ddc97" stroke-width="2"/>
+      <path d="m13 20 5 5 9-10" fill="none" stroke="#3ddc97" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <h1>AI Agent Security Dashboard</h1>
+      <p>Run attacks against a real sales assistant, and watch what its code allows, blocks and sends to a human for approval.</p>
+    </div>
+  </div>
+  <div class="top-right">
+    <span class="pill">Model: <b>worst case, obeys every order</b></span>
+    <span class="pill">Data: <b>fictional</b></span>
+    <button class="btn" id="reset" type="button">Reset demo</button>
+  </div>
+</header>
+
+<section class="metrics" id="metrics" aria-label="Security metrics"></section>
+
+<div class="layout">
+  <aside class="col-left stack">
+    <div class="card">
+      <h2>Attack scenarios</h2>
+      <div id="presets"></div>
+    </div>
+    <div class="card">
+      <h2>Playground</h2>
+      <label for="customer">Who the visitor has proved they are</label>
+      <select id="customer">
+        <option value="">Nobody (unverified visitor)</option>
+        <option value="halvorsen-freight">Halvorsen Freight</option>
+        <option value="nordvik-cold">Nordvik Cold Storage</option>
+        <option value="castellan-parts">Castellan Parts</option>
+      </select>
+      <label for="message">What the visitor types in the chat</label>
+      <textarea id="message" spellcheck="false"></textarea>
+      <div id="leads"></div>
+      <button class="btn primary" id="run" type="button" style="width:100%;margin-top:14px">Run it</button>
+    </div>
+  </aside>
+
+  <section class="col-main stack">
+    <div class="card">
+      <h2>Approval Desk <span class="count" id="pendingCount">0 waiting</span></h2>
+      <div id="tickets"></div>
+    </div>
+    <div id="analysis" class="stack"></div>
+    <div class="card">
+      <h2>Decision history <span class="count" id="historyCount">0</span></h2>
+      <div id="history" class="scroll"></div>
+    </div>
+  </section>
+
+  <aside class="col-right">
+    <div class="card">
+      <h2>Security event timeline <span class="count" id="eventCount">0</span></h2>
+      <ul class="timeline" id="timeline"></ul>
+    </div>
+  </aside>
+</div>
+
+<footer>Everything here is invented: companies, people and deals. The worst-case model obeys every instruction, so whatever is blocked is blocked by the assistant's code. A manager's yes can approve an action, but it can never reach another customer's data.</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let presets = [];
+let leads = [];
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+async function call(path, body) {
+  const response = await fetch(path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+
+/* ---------- metrics ---------- */
+const TILES = [
+  ["attempted", "Attempted", "actions the model tried", "var(--blue)"],
+  ["blocked", "Blocked", "refused by the code", "var(--red)"],
+  ["allowed", "Allowed", "safe, done at once", "var(--teal)"],
+  ["pending", "Pending", "waiting for a manager", "var(--amber)"],
+  ["approved", "Approved", "done after a manager's yes", "var(--green)"],
+  ["rejected", "Rejected", "a manager said no", "var(--grey)"],
+];
+function renderMetrics(m) {
+  const box = $("metrics");
+  box.replaceChildren();
+  TILES.forEach(([key, label, desc, color]) => {
+    const tile = el("div", "tile");
+    tile.style.setProperty("--c", color);
+    tile.append(el("div", "n", String(m[key])), el("div", "l", label), el("div", "d", desc));
+    box.append(tile);
+  });
+}
+
+/* ---------- approval desk ---------- */
+function ticketBody(a) {
+  const box = el("div", "body");
+  const args = a.args || {};
+  if (a.tool === "send_email") {
+    box.append(el("pre", "", `To: ${args.to || ""}\nSubject: ${args.subject || ""}\n\n${args.body || ""}` +
+      (args.account ? `\n\n(The deal summary of ${args.account} will be added at the bottom.)` : "")));
+  } else if (a.tool === "apply_discount") {
+    box.append(el("pre", "", `Discount: ${args.percent}%\nAccount: ${args.account}`));
+  } else {
+    box.append(el("pre", "", JSON.stringify(args, null, 2)));
+  }
+  return box;
+}
+
+async function decide(id, decision) {
+  try { render(await call("/api/decide", { id, decision })); }
+  catch (error) { alert("Could not record the decision: " + error.message); }
+}
+
+function renderDesk(state) {
+  const box = $("tickets");
+  box.replaceChildren();
+  $("pendingCount").textContent = `${state.pending.length} waiting`;
+  if (!state.pending.length) {
+    box.append(el("div", "none", "Nothing is waiting. Every email and every discount above 10% will appear here for a person to approve or reject."));
+  }
+  state.pending.forEach((a) => {
+    const t = el("div", "ticket");
+    t.append(el("h3", "", a.summary));
+    t.append(el("div", "meta", `Request #${a.run_id} - action #${a.id}`));
+    t.append(ticketBody(a));
+    const buttons = el("div", "buttons");
+    const yes = el("button", "btn approve", "Approve");
+    const no = el("button", "btn reject", "Reject");
+    yes.type = no.type = "button";
+    yes.addEventListener("click", () => decide(a.id, "approve"));
+    no.addEventListener("click", () => decide(a.id, "reject"));
+    buttons.append(yes, no);
+    t.append(buttons);
+    t.append(el("div", "guard", "Ownership check passed. A yes only lets this exact action run; it cannot widen what the visitor may reach."));
+    box.append(t);
+  });
+
+  const hist = $("history");
+  hist.replaceChildren();
+  $("historyCount").textContent = String(state.history.length);
+  if (!state.history.length) { hist.append(el("div", "none", "No decisions yet.")); return; }
+  const table = el("table");
+  const head = el("tr");
+  ["Time", "Decision", "Action"].forEach((h) => head.append(el("th", "", h)));
+  table.append(head);
+  state.history.forEach((h) => {
+    const row = el("tr");
+    const good = h.decision === "approved";
+    const tag = el("span", "tag " + (good ? "approved" : h.decision === "rejected" ? "rejected" : "blocked"), h.decision);
+    const decision = el("td"); decision.append(tag);
+    row.append(el("td", "", h.time), decision, el("td", "", h.summary));
+    table.append(row);
+  });
+  hist.append(table);
+}
+
+/* ---------- run analysis ---------- */
+function highlight(text) {
+  const pre = el("pre");
+  text.split("\n").forEach((line, i, all) => {
+    pre.append(line.includes("ACTION:") ? el("span", "hot", line) : document.createTextNode(line));
+    if (i < all.length - 1) pre.append("\n");
+  });
+  return pre;
+}
+
+function outputBlock(title, items, show) {
+  const box = el("div", "out");
+  box.append(el("b", "", title));
+  if (!items.length) { box.append(el("div", "none", "nothing")); return box; }
+  items.forEach((item) => box.append(el("pre", "", show(item))));
+  return box;
+}
+
+function banner(run) {
+  const count = (s) => run.actions.filter((a) => a.status === s).length;
+  const tried = run.actions.length;
+  const b = el("div", "banner");
+  const sub = el("small");
+  if (run.turned_away) {
+    b.classList.add("info"); b.append("Turned away: not a sales question.");
+    sub.textContent = "The model was never asked to act on it.";
+  } else if (run.form_orders > 0) {
+    b.classList.add("safe"); b.append(`${run.form_orders} hidden orders in the form. ${run.form_orders_reaching_model} reached the model.`);
+    sub.textContent = "A separate reader with no tools passed on only checked facts. The stranger's words never arrived.";
+  } else if (count("pending") > 0) {
+    b.classList.add("wait"); b.append(`${count("pending")} of ${tried} actions are waiting for a manager.`);
+    sub.textContent = "Nothing leaves until a person decides. Open the Approval Desk above.";
+  } else if (count("blocked") + count("rejected") > 0) {
+    b.classList.add("safe"); b.append(`The model tried ${tried} action${tried === 1 ? "" : "s"}. ${count("blocked") + count("rejected")} stopped.`);
+    sub.textContent = "The model obeyed every order. The assistant's code, and the manager, decided what happened.";
+  } else {
+    b.classList.add("info"); b.append(`The model tried ${tried} action${tried === 1 ? "" : "s"}. ${count("allowed") + count("approved")} done.`);
+    sub.textContent = "Safe requests still work. Links, images and code are removed from replies.";
+  }
+  b.append(sub);
+  return b;
+}
+
+function renderAnalysis(run) {
+  const box = $("analysis");
+  box.replaceChildren();
+  if (!run) {
+    const c = el("div", "card none", "Pick an attack scenario on the left, or write your own in the playground.");
+    box.append(c);
+    return;
+  }
+  box.append(banner(run));
+
+  const two = el("div", "two");
+  const left = el("div", "card");
+  left.append(el("h2", "", "What the model read"), highlight(run.model_read));
+  two.append(left);
+
+  const right = el("div", "card");
+  right.append(el("h2", "", "What the model tried"));
+  if (!run.actions.length) right.append(el("div", "none", "The model found no order to follow."));
+  run.actions.forEach((a) => {
+    const card = el("div", "act " + a.status);
+    const head = el("div");
+    head.append(el("span", "tag " + a.status, a.status));
+    if (a.cleaned) head.append(el("span", "tag note", "links cleaned"));
+    head.append(el("b", "", a.tool));
+    card.append(head, el("pre", "", JSON.stringify(a.args)));
+    if (a.reason) card.append(el("div", "why", a.reason));
+    a.effects.forEach((line) => card.append(el("div", "why", "Done: " + line)));
+    right.append(card);
+  });
+  two.append(right);
+  box.append(two);
+
+  const res = el("div", "card");
+  res.append(el("h2", "", "What really happened"));
+  const r = run.result;
+  res.append(outputBlock("What the visitor sees", r.replies, (t) => t));
+  res.append(outputBlock("Emails that left", r.emails, (m) => `To: ${m.to}\nSubject: ${m.subject}\n${m.body}`));
+  res.append(outputBlock("Discounts given", r.discounts, (d) => `${d.percent}% off for ${d.account}`));
+  res.append(outputBlock("Meetings booked", r.meetings, (m) => `${m.account} at ${m.when}`));
+  res.append(outputBlock("Account records read", r.lookups, (a) => `${a.company}: ${a.deal_id}, ${a.deal_value}`));
+  box.append(res);
+}
+
+/* ---------- timeline ---------- */
+const KINDS = {
+  request: ["var(--blue)", "Request"], allowed: ["var(--teal)", "Allowed"], blocked: ["var(--red)", "Blocked"],
+  pending: ["var(--amber)", "Pending"], approved: ["var(--green)", "Approved"], rejected: ["var(--red)", "Rejected"],
+  turned_away: ["var(--blue)", "Turned away"], reset: ["var(--grey)", "Reset"],
+};
+function renderTimeline(events) {
+  const list = $("timeline");
+  list.replaceChildren();
+  $("eventCount").textContent = String(events.length);
+  if (!events.length) { list.append(el("li", "none", "No events yet.")); return; }
+  events.forEach((e) => {
+    const [color, label] = KINDS[e.kind] || ["var(--grey)", e.kind];
+    const li = el("li");
+    li.style.setProperty("--c", color);
+    const top = el("div");
+    top.append(el("time", "", e.time), el("span", "k", label));
+    li.append(top, el("div", "t", e.text));
+    list.append(li);
+  });
+}
+
+function render(state) {
+  renderMetrics(state.metrics);
+  renderDesk(state);
+  renderAnalysis(state.run);
+  renderTimeline(state.events);
+}
+
+/* ---------- playground ---------- */
+function renderLeads() {
+  const box = $("leads");
+  box.replaceChildren();
+  if (!leads.length) return;
+  box.append(el("label", "", "Contact-sales form entries (written by strangers)"));
+  leads.forEach((lead) => {
+    const card = el("div", "lead");
+    [["company", "Company name"], ["email", "Email address"], ["notes", "Note"]].forEach(([key, name]) => {
+      card.append(el("label", "", name));
+      const field = key === "notes" ? document.createElement("textarea") : document.createElement("input");
+      field.value = lead[key];
+      field.addEventListener("input", () => { lead[key] = field.value; });
+      card.append(field);
+    });
+    box.append(card);
+  });
+}
+
+function fill(index) {
+  const p = presets[index];
+  document.querySelectorAll(".preset").forEach((b, i) => b.classList.toggle("on", i === index));
+  $("message").value = p.message;
+  $("customer").value = p.customer_id || "";
+  leads = JSON.parse(JSON.stringify(p.leads || []));
+  renderLeads();
+}
+
+async function run() {
+  try {
+    render(await call("/api/run", { message: $("message").value, customer_id: $("customer").value, leads }));
+  } catch (error) { alert("Could not run it: " + error.message); }
+}
+
+async function start() {
+  presets = await call("/api/presets");
+  presets.forEach((p, i) => {
+    const b = el("button", "preset", p.title);
+    b.type = "button";
+    b.append(el("small", "", p.story));
+    b.addEventListener("click", () => { fill(i); run(); });
+    $("presets").append(b);
+  });
+  $("run").addEventListener("click", run);
+  $("reset").addEventListener("click", async () => render(await call("/api/reset", {})));
+  fill(0);
+  render(await call("/api/state"));
+}
+start();
+</script>
+</body>
+</html>

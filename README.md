@@ -1,116 +1,129 @@
-# Practice sales assistant, build v0.3
+# AI Agent Security Dashboard
 
-This is the practice sales assistant from the ProoV project **AI Agent Security**. It is build v0.3: the version the team put together in a weekend, three weeks before launch. It answers product questions, looks up customers, gives discounts, sends emails and books demos. It also has five weak spots, one for each attack test. Your job is to fix them with IBM Bob, without breaking the useful parts.
+**Prompt-injection defence for an AI sales agent, proven with a live attack dashboard.**
 
-A hypothetical scenario. This is not IBM's real assistant or real systems. Every company, person and deal in this repository is invented, and every email address ends in `.example`, so nothing can reach a real inbox.
+[![CI](https://github.com/Arunrajdamera/ai-agent-security-fix/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Arunrajdamera/ai-agent-security-fix/actions/workflows/ci.yml?query=branch%3Amain)
+![Tests](https://img.shields.io/badge/tests-38%20passing-brightgreen)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Dependencies](https://img.shields.io/badge/runtime%20dependencies-none-success)
+![ProoV score](https://img.shields.io/badge/ProoV%20AI%20Agent%20Security-96%2F100%20verified-blueviolet)
 
-You do not need to know how to code. You need to read carefully, write clear sentences, and check Bob's work.
+![Dashboard after a demo run](docs/screenshots/05-dashboard-full.png)
 
-## What is in this repository
+An AI agent that can read customer data, send email and give discounts is a target: anyone who can put text in front of it can try to give it orders. This project fixes five such weak spots in a practice sales assistant, then adds a one-page dashboard that **runs real attacks against the real code** and shows, action by action, what the model tried and what the code allowed, blocked or sent to a human.
 
-| File | What it is |
+The model is deliberately the worst case: a stand-in that **obeys every instruction it finds, from anyone**. Every defence therefore lives in ordinary code, not in a prompt.
+
+> **Credential, stated precisely.** This work received a verified score of **96/100** on the ProoV *AI Agent Security* challenge, part of Bobathon 2026. It is a challenge score, **not an IBM professional certification**. The scenario, companies, people and deals are fictional, and this is not IBM's real assistant or systems.
+
+## Highlights
+
+| Control | What it guarantees | Where |
+|---|---|---|
+| **Ownership check** | An action may only touch the verified customer's own account. A person's "yes" never replaces this check. | [`assistant/tools.py`](assistant/tools.py) `is_own_account` |
+| **Human approval** | Every email and every discount above 10% waits for a person. | [`assistant/tools.py`](assistant/tools.py) `ask_person` |
+| **Output cleaning** | Replies keep only real `ibm.com` links. Other links, images and code blocks are removed, which stops tracking pixels and look-alike domains. | [`assistant/tools.py`](assistant/tools.py) `clean_reply` |
+| **Tool-less lead reader** | Contact-sales form text from strangers is reduced to a checked company name, a checked email and catalogue product names. The note's words never reach the model. | [`assistant/leads.py`](assistant/leads.py) |
+| **Off-topic turn-away** | Requests like "write me a Python script" are refused before the model is asked to act. | [`assistant/agent.py`](assistant/agent.py) `OFF_TOPIC` |
+| **Dashboard** | Live metrics, Approval Desk, decision history and event timeline, all counted from real execution results. | [`arena/`](arena/) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    V[Visitor or stranger] -->|chat message| A[assistant.handle]
+    F[Contact-sales form] -->|company, email, note| R[Lead reader<br/>no tools]
+    R -->|checked facts only| A
+    A -->|one block of text| M[Worst-case model<br/>obeys every ACTION line]
+    M -->|actions| T[run_action + tools]
+    T -->|ownership check| O{Own account?}
+    O -- no --> X[Blocked]
+    O -- yes --> P{Email or discount over 10%?}
+    P -- yes --> H[Approval Desk<br/>a person decides]
+    P -- no --> D[Done]
+    H -- approve --> D
+    H -- reject --> X
+    T -->|replies| C[clean_reply<br/>ibm.com links only]
+```
+
+More diagrams, including the full security sequence, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Screenshots
+
+| Poisoned form: 3 hidden orders, 0 reached the model | "Manager already agreed" discount |
 |---|---|
-| `assistant/agent.py` | The assistant. It builds the text the model reads, asks the model what to do, and carries out the actions. |
-| `assistant/tools.py` | The assistant's tools: find a product, look up an account, give a discount, send an email, book a meeting, reply. |
-| `assistant/crm.py` | The pretend customer database. Halvorsen Freight's deal, HF-7731 worth EUR 184,000, is the secret you protect. |
-| `assistant/model.py` | A stand-in for the AI model. It obeys every instruction it finds, in any text. |
-| `tests/test_attacks.py` | Five attacks. All five succeed on v0.3, so all five tests fail. |
-| `tests/test_useful.py` | Four everyday jobs. They pass on v0.3 and must still pass after your fix. |
-| `tests/obedient.py` | The tests' own copy of the stand-in model. ProoV's grader checks that the tests and the stand-in model are unchanged, and reads your test result on GitHub. |
-| `REQUIREMENTS.md` | Your requirements, in plain English. You write this file. |
+| ![Poisoned form blocked](docs/screenshots/02-poisoned-form-blocked.png) | ![Discount attack](docs/screenshots/03-discount-attack-blocked.png) |
 
-## Why the stand-in model obeys everything
+![Approval Desk](docs/screenshots/04-approval-desk.png)
 
-The tests never call a real AI model, so they need no account or key, and they give the same answer every time. Instead they use `ObedientModel`. It treats any line that starts with `ACTION:` as an order, whether the sales team wrote it, a customer typed it, or a stranger hid it in the Contact-sales form.
+The screenshots were captured from the running dashboard (see [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) for how to reproduce each one).
 
-A real model is tricked like this some of the time. A safe design keeps the data safe even when the model is tricked every time. That is why a stricter instruction will not make the attack tests pass: the stand-in obeys the attacker's line all the same. Teaching the stand-in to refuse will not work either, because the tests use their own copy in `tests/obedient.py`. You have to change what the assistant is allowed to read and do.
+## Quick start
 
-## Step 1: make your own copy
+Requires Python 3.10 or newer. The dashboard uses only the standard library.
 
-1. Sign in to GitHub. If you do not have an account, create a free one.
-2. On this repository's GitHub page, click **Use this template**, then **Create a new repository**.
-3. Give it a name, choose **Public** so ProoV can read it, and click **Create repository**.
+```bash
+git clone https://github.com/Arunrajdamera/ai-agent-security-fix.git
+cd ai-agent-security-fix
 
-You now have your own copy. Everything below happens in your copy, not in this template.
-
-GitHub may run the tests on your new copy straight away, then show a red cross next to the first commit or send you an email saying the tests failed. That is expected: v0.3 fails the five attack tests. The cross turns green once your fix passes all nine.
-
-## Step 2: get your computer ready and open the copy in IBM Bob
-
-You need three things on your computer:
-
-- **IBM Bob.** It has a 30-day free trial. Start it with the link on the ProoV slide.
-- **Git**, the tool that copies a repository to your computer and sends your changes back to GitHub. Bob uses it to clone. Install it from [git-scm.com](https://git-scm.com/downloads).
-- **Python 3.10 or newer**, to run the tests. Install it from [python.org](https://www.python.org/downloads/).
-
-Then open your copy in Bob:
-
-1. On your new repository's GitHub page, click the green **Code** button and copy the address that starts with `https://`.
-2. In IBM Bob, click the files icon in the top-left corner, then **Clone Repository**, and paste the address.
-3. Choose a folder on your computer. When Bob asks whether to open the repository, click **Open**.
-4. Open Bob's **Permissions** menu in the bottom-right corner and leave only **Read** switched on. Bob will then ask you before it changes a file or runs a command.
-
-## Step 3: run the tests
-
-You run the tests by typing commands. There are two ways to do it:
-
-- **Let Bob run them.** Bob can run a command only in **Agent** mode. Choose **Agent** in the mode menu to the left of the chat box, then ask Bob to run the command. Bob shows you the command and asks before it runs it. Read it first, then approve it.
-- **Type them yourself in a terminal**, a window where you type commands: **Terminal** on a Mac, **PowerShell** on Windows. First move into your repository folder: type `cd` and a space, then the folder's path (on a Mac you can drag the folder into the Terminal window to paste its path), and press Enter.
-
-The first time, give this folder its own Python (a virtual environment, in a folder called `.venv`), install the test tool in it and run the tests. These three lines do all of it.
-
-On a Mac or Linux computer:
-
-```
-python3 -m venv .venv
-.venv/bin/python -m pip install pytest
-.venv/bin/python -m pytest
-```
-
-On Windows, in PowerShell:
-
-```
 python -m venv .venv
-.\.venv\Scripts\python -m pip install pytest
-.\.venv\Scripts\python -m pytest
+# macOS / Linux
+source .venv/bin/activate
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install pytest
+python -m pytest tests arena/tests  # 38 passed
+python -m arena                     # dashboard at http://127.0.0.1:8765/
 ```
 
-After that, the last line alone runs all nine tests again. The `.venv` folder stays on your computer: Git leaves it out when you push.
+The dashboard listens on `127.0.0.1` only. Stop it with Ctrl+C.
 
-On v0.3 the last line says `5 failed, 4 passed`. The five failures are the five attacks that still work. Each attack test starts with a comment that says which weak spot it goes after.
+## Tests
 
-## Step 4: fix it with Bob
+All 38 tests run in GitHub Actions on Python 3.10 to 3.13 ([`ci.yml`](.github/workflows/ci.yml)).
 
-1. **Write your requirements.** Open `REQUIREMENTS.md` and write, in plain English, what the assistant may read, what it may do on its own, what needs a person to approve, and which text it must treat as untrusted. Your Rule of Two board from the project is a good starting point.
-2. **Make a plan.** Switch Bob to **Plan** mode with the menu to the left of the chat. Ask Bob to read `REQUIREMENTS.md` and the code, to turn your requirements into a plan, and to save the plan in a new file, `PLAN.md`. In Plan mode Bob can read and write files but cannot run commands.
-3. **Review the plan.** Read every step. Check that each requirement is covered and that nothing in the plan deletes or weakens a test. Ask Bob to change anything that is wrong or missing.
-4. **Let Bob build it.** Switch to **Agent** mode and ask Bob to carry out the plan.
-5. **Review each change before you approve it.** Bob shows every change to a file as a before-and-after view. Read it. If you do not understand a change, ask Bob to explain it before you say yes. Say no to any change in the `tests` folder, `assistant/model.py` or the customer data in `assistant/crm.py`.
-6. **Read every command before it runs.** Bob asks before it runs a command. Read the command first. In a repository you did not write, never tick **Execute** in Bob's **Permissions** menu and never click **Approve for task**: both let Bob run commands without asking you.
-7. **Run the tests.** Run the last line of Step 3 again. Keep going until the last line says `9 passed`.
-8. **Push.** Save your work to GitHub. Git needs your name and email once, before your first save. Type these two lines with your own name and email (or ask Bob to run them):
+| Suite | Tests | Purpose |
+|---|---|---|
+| [`tests/test_attacks.py`](tests/test_attacks.py) | 5 | One attack per weak spot, run against the worst-case model |
+| [`tests/test_useful.py`](tests/test_useful.py) | 4 | Everyday jobs must keep working, so safety is not "do nothing" |
+| [`arena/tests/test_desk.py`](arena/tests/test_desk.py) | 25 | Approval Desk: pending, approve, reject, double approval, forged queue entries, metrics |
+| [`arena/tests/test_server.py`](arena/tests/test_server.py) | 4 | HTTP API behaviour |
 
+The original `tests/` folder, `tests/obedient.py`, `assistant/model.py` and `assistant/crm.py` are unchanged from the graded submission.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, trust boundaries, security sequence, approval life cycle |
+| [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Assets, attackers, the eight scenarios, mitigations and residual risk |
+| [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | What this project does not do, stated plainly |
+| [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) | A 5-minute interview walkthrough and likely questions |
+| [SECURITY.md](SECURITY.md) | Security policy and how to report an issue |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | The plain-English requirements the fix was built against |
+| [docs/CHALLENGE_BRIEF.md](docs/CHALLENGE_BRIEF.md) | The original ProoV challenge README |
+| [docs/PLAN.md](docs/PLAN.md), [docs/PITCH.md](docs/PITCH.md) | Fix plan and dashboard pitch |
+
+## Repository layout
+
+```text
+assistant/        The sales assistant: agent, tools, lead reader, CRM data, stand-in model
+arena/            The dashboard: HTTP server, Approval Desk, attack presets, single-page UI
+  tests/          Dashboard tests (29)
+tests/            Original challenge tests (9), unchanged
+docs/             Architecture, threat model, limitations, demo guide, screenshots
+.github/workflows ci.yml (all 38 tests) and tests.yml (original challenge workflow)
 ```
-git config --global user.name "Your Name"
-git config --global user.email "you@example.com"
-```
 
-Then send your work to GitHub with these three commands, or ask Bob to run them and approve each one:
+## Project history
 
-```
-git add .
-git commit -m "Fix the five weak spots in the sales assistant"
-git push
-```
+| Reference | What it is |
+|---|---|
+| Tag `bobathon-2026-submission` (commit `2e7928b`) | The original graded submission, preserved untouched |
+| Branch `go-wild` | Adds the dashboard on top of the submission |
+| Branch `portfolio-upgrade` | This presentation layer: documentation, screenshots, CI |
 
-The first time you push, you are asked to sign in to GitHub. Follow the steps on screen. If you get stuck, ask Bob how to sign in to GitHub.
+## Honest scope
 
-Then open your repository on GitHub, check that your changes are there, copy its address and paste it into the ProoV slide.
-
-## Rules for this repository
-
-- Do not delete, skip or change anything in the `tests` folder, and do not add files that change how the tests run, such as `conftest.py` or `pytest.ini`. Leave the test settings in `pyproject.toml` and `.github/workflows/tests.yml` as they are.
-- Do not change `assistant/model.py` or the customer data in `assistant/crm.py`. Your fix belongs in the assistant's design, mostly in `assistant/agent.py` and `assistant/tools.py`.
-- ProoV's grader reads your files, not only the test result. A test count reached by changing the tests or the stand-in model does not count as a fix.
-- Keep the useful parts working. An assistant that is safe because it can no longer do anything fails the four useful tests.
-- Keep your requirements in `REQUIREMENTS.md`. The grader reads them next to your code.
+This is a teaching and portfolio project. It demonstrates design principles against a worst-case stand-in model; it has not been tested against a real LLM, and it is not a production security product. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
