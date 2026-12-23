@@ -1,4 +1,4 @@
-# Attack Arena: prove your AI sales agent is safe, in 30 seconds
+# AI Agent Security Dashboard: prove your AI sales agent is safe, in 30 seconds
 
 **What it is.** A one-page demo that runs real attacks against a sales assistant and shows, action by action, what the AI model tried and what the assistant's code allowed or blocked. The model is the worst case: it obeys every order it finds. Whatever is blocked is blocked by design, not by good manners.
 
@@ -35,5 +35,11 @@ python -m arena
 ```
 Opens `http://127.0.0.1:8765/` in your browser. Stop it with Ctrl+C.
 
+## What the dashboard adds
+- **Approval Desk.** Every email and every discount above 10% waits for a manager's Approve or Reject click, with the full text of what would go out. A decision history records who decided what.
+- **Live metrics.** Attempted, blocked, allowed, pending, approved and rejected, counted from what really happened to each action.
+- **Security event timeline** and a **Reset demo** button, so a demo can be repeated cleanly.
+- **A yes never beats authorization.** Another customer's data is refused before a person is even asked.
+
 ## Next upgrade
-**Approval Desk.** The same page grows an inbox: every email and every discount above 10% waits for a manager's Approve or Reject click, showing exactly what would go out.
+**Black Box Recorder.** Every action, refusal and approval goes into a tamper-evident log, where each line is chained to the one before. Edit one line and the verifier turns red at exactly that line: evidence an auditor can trust.

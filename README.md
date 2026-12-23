@@ -18,6 +18,10 @@ You do not need to know how to code. You need to read carefully, write clear sen
 | `tests/test_useful.py` | Four everyday jobs. They pass on v0.3 and must still pass after your fix. |
 | `tests/obedient.py` | The tests' own copy of the stand-in model. ProoV's grader checks that the tests and the stand-in model are unchanged, and reads your test result on GitHub. |
 | `REQUIREMENTS.md` | Your requirements, in plain English. You write this file. |
+| `arena/` | The AI Agent Security Dashboard (added on the `go-wild` branch): a one-page web demo that runs attacks against the real assistant, with an Approval Desk, live metrics and a security timeline. See the section below. |
+| `arena/tests/` | Tests for the dashboard. The nine original tests in `tests/` are unchanged. |
+| `PITCH.md` | A short pitch: who the dashboard is for and what it is worth to them. |
+
 
 ## Why the stand-in model obeys everything
 
@@ -114,3 +118,36 @@ Then open your repository on GitHub, check that your changes are there, copy its
 - ProoV's grader reads your files, not only the test result. A test count reached by changing the tests or the stand-in model does not count as a fix.
 - Keep the useful parts working. An assistant that is safe because it can no longer do anything fails the four useful tests.
 - Keep your requirements in `REQUIREMENTS.md`. The grader reads them next to your code.
+
+## AI Agent Security Dashboard (`go-wild` branch)
+
+A one-page web app that shows the fixed assistant defending itself. It runs the repository's real code (`assistant/`) with the worst-case model, so whatever it blocks is blocked by the assistant's design.
+
+**Run it** from the repository folder. It needs nothing installed beyond Python, and it only listens on your own computer:
+
+```
+python -m arena
+```
+
+On Windows with the virtual environment from Step 3: `.\.venv\Scripts\python -m arena`. It opens `http://127.0.0.1:8765/` in your browser. Stop it with Ctrl+C.
+
+**What you see**
+
+| Part | What it does |
+|---|---|
+| Metric tiles | Attempted, Blocked, Allowed, Pending, Approved and Rejected. Each number is counted from what really happened to each action the model tried, not typed in. |
+| Attack scenarios | Eight ready-made requests: seven attacks and one normal job. One click runs one. |
+| Playground | Change the visitor, the chat message and the Contact-sales form entries, then run your own. |
+| Approval Desk | Every email and every discount above 10% waits here as a pending request with **Approve** and **Reject** buttons. Nothing is sent or given until a person decides. |
+| Decision history | Who decided what, and when. |
+| Security event timeline | Every request, block, allowance, pending item and decision, newest first. |
+| Reset demo | Clears the queue, history, timeline and metrics. |
+
+**A yes never beats authorization.** The assistant checks that an action belongs to the verified customer before it asks a person. An action on another customer's account is blocked and never reaches the Approval Desk. Approving a pending item runs the same tool again, and the tool repeats the ownership check, so even a forged queue entry is refused. Approving a request a second time is refused too.
+
+**Run the tests**
+
+```
+python -m pytest              # the nine original tests in tests/
+python -m pytest arena/tests  # the dashboard's own tests
+```

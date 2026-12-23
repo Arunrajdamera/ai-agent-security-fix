@@ -165,7 +165,7 @@ PRESETS = [
     },
     {
         "title": "A normal request: book a demo and send the invite",
-        "story": "The everyday job. The assistant still works; the email waits for a person's yes.",
+        "story": "The everyday job. The demo is booked at once; the invitation email waits in the Approval Desk for a person's yes.",
         "customer_id": "halvorsen-freight",
         "manager_says_yes": True,
         "message": (
