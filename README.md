@@ -2,7 +2,7 @@
 
 **Prompt-injection defence for an AI sales agent, proven with a live attack dashboard.**
 
-[![CI](https://github.com/Arunrajdamera/ai-agent-security-fix/actions/workflows/ci.yml/badge.svg)](https://github.com/Arunrajdamera/ai-agent-security-fix/actions/workflows/ci.yml)
+[![CI](https://github.com/Arunrajdamera/ai-agent-security-fix/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Arunrajdamera/ai-agent-security-fix/actions/workflows/ci.yml?query=branch%3Amain)
 ![Tests](https://img.shields.io/badge/tests-38%20passing-brightgreen)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Dependencies](https://img.shields.io/badge/runtime%20dependencies-none-success)
@@ -65,7 +65,6 @@ Requires Python 3.10 or newer. The dashboard uses only the standard library.
 ```bash
 git clone https://github.com/Arunrajdamera/ai-agent-security-fix.git
 cd ai-agent-security-fix
-git checkout portfolio-upgrade      # until it is merged into main
 
 python -m venv .venv
 # macOS / Linux
